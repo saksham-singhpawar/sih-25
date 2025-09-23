@@ -1,0 +1,6 @@
+Train_ID,Source,Destination,Departure_Time,Arrival_Time,Delay
+101,A,B,08:00,08:30,5
+102,A,C,08:15,09:00,0
+103,B,D,08:30,09:15,10
+104,C,D,08:45,09:45,0
+105,D,A,09:00,09:30,15
