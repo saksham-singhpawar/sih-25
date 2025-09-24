@@ -207,9 +207,10 @@ class AnimatedTrain:
 # Animation and Visualization Classes
 # ----------------------------
 class RealTimeScheduleDisplay:
-    def __init__(self, trains):
+    def __init__(self, trains, on_frame=None):
         self.trains = trains
         self.is_paused = False
+        self.on_frame = on_frame
         
         # Create figure with custom layout
         self.fig = plt.figure(figsize=(18, 10))
@@ -358,6 +359,17 @@ class RealTimeScheduleDisplay:
         
         plt.draw()
         plt.pause(0.01)
+
+        # Web callback hook for embedding in a server
+        if callable(self.on_frame):
+            try:
+                payload = {
+                    'time': self.current_time,
+                    'events_log': list(self.events_log),
+                }
+                self.on_frame(self.fig, payload)
+            except Exception:
+                pass
     
     def draw_trains(self):
         """Draw trains on the network"""
@@ -750,7 +762,7 @@ def enhanced_rolling_horizon_schedule(all_trains, current_time, horizon_len=ROLL
 # ----------------------------
 # Main Simulation Loop
 # ----------------------------
-def run_enhanced_tn_simulation():
+def run_enhanced_tn_simulation(on_frame=None):
     """Run the complete simulation with real-time visualization"""
     print("\n" + "="*60)
     print("TAMIL NADU RAILWAY SCHEDULER")
@@ -776,7 +788,7 @@ def run_enhanced_tn_simulation():
     print(f"   • Average delay per passenger: {baseline_avg_delay:.2f} minutes")
     
     # Initialize display
-    display = RealTimeScheduleDisplay(all_trains)
+    display = RealTimeScheduleDisplay(all_trains, on_frame=on_frame)
     
     # Simulation variables
     sim_time = 0.0
@@ -1082,6 +1094,181 @@ def main():
     except Exception as e:
         print(f"\nError occurred: {e}")
         print("Please check your environment and dependencies.")
+
+def run_web_simulation():
+    """Run simulation automatically for web interface"""
+    print("\n" + "="*60)
+    print("TAMIL NADU RAILWAY SCHEDULER")
+    print("Real-Time Train Scheduling Optimization")
+    print("="*60)
+    
+    # Generate trains
+    all_trains = generate_realistic_tn_trains(NUM_TRAINS)
+    
+    print(f"\n📊 Initial Schedule Summary:")
+    print(f"   • Total trains: {NUM_TRAINS}")
+    print(f"   • Stations: {', '.join([TN_STATIONS[s]['short'] for s in STATIONS[:5]])}...")
+    print(f"   • Simulation horizon: {SIM_HORIZON} minutes")
+    print(f"   • Optimization window: {ROLLING_HORIZON} minutes")
+    
+    # Initial baseline schedule
+    baseline = enhanced_greedy_schedule(all_trains, [])
+    baseline_total_delay = sum(t.delay * t.passengers for t in baseline)
+    baseline_avg_delay = baseline_total_delay / sum(t.passengers for t in baseline)
+    
+    print(f"\n📈 Baseline (Greedy) Results:")
+    print(f"   • Total passenger-minutes delay: {baseline_total_delay}")
+    print(f"   • Average delay per passenger: {baseline_avg_delay:.2f} minutes")
+    
+    # Initialize display with web callback
+    display = RealTimeScheduleDisplay(all_trains, on_frame=None)
+    
+    # Simulation variables
+    sim_time = 0.0
+    delay_idx = 0
+    data_log = []
+    total_schedule_changes = []
+    
+    print("\n🚂 Starting Real-Time Simulation...")
+    print("   Running automatically for web interface")
+    print("\n" + "-"*60)
+    
+    try:
+        while sim_time <= SIM_HORIZON and plt.fignum_exists(display.fig.number):
+            # Check for delay events
+            current_event = None
+            if delay_idx < len(DELAY_EVENTS) and DELAY_EVENTS[delay_idx]["time"] <= sim_time:
+                event = DELAY_EVENTS[delay_idx]
+                
+                # Apply delay
+                for t in all_trains:
+                    if t.id == event["train_id"]:
+                        old_dep = t.sched_dep
+                        t.sched_dep = max(t.sched_dep, int(sim_time + event["delay"]))
+                        t.update_actual(t.sched_dep)
+                        
+                        print(f"\n⚠️  Time {sim_time:.1f}: {event['train_id']} delayed by {event['delay']}m")
+                        print(f"    Reason: {event['reason']}")
+                        print(f"    New departure: {t.sched_dep}m (was {old_dep}m)")
+                        
+                        current_event = event
+                        break
+                
+                delay_idx += 1
+                
+                # Re-optimize after delay
+                optimized, schedule_changes = enhanced_rolling_horizon_schedule(
+                    all_trains, sim_time, ROLLING_HORIZON
+                )
+                
+                if schedule_changes:
+                    print(f"\n🔧 Schedule Re-optimization at time {sim_time:.1f}:")
+                    total_saved = 0
+                    for change in schedule_changes[:5]:  # Show top 5 changes
+                        why = change.get('why', 'conflict resolved')
+                        print(f"    • {change['train']}: {change['old']}→{change['new']}m "
+                              f"(saved {change['saved']}m for {change['passengers']} passengers)\n"
+                              f"      ↳ Because: {why}")
+                        total_saved += change['saved'] * change['passengers']
+                    
+                    avg_saved = change.get('avg_saved', 0)
+                    print(f"    ✅ Average time saved per passenger: {avg_saved:.1f} minutes")
+                    
+                    total_schedule_changes.append({
+                        'time': sim_time,
+                        'changes': schedule_changes,
+                        'avg_saved': avg_saved
+                    })
+            
+            # Update display
+            recent_changes = None
+            if total_schedule_changes:
+                recent = [sc for sc in total_schedule_changes if abs(sc['time'] - sim_time) < 2]
+                if recent:
+                    recent_changes = recent[-1]['changes']
+            
+            display.update_display(sim_time, current_event, recent_changes)
+            
+            # Store schedule changes for display
+            if recent_changes:
+                display.schedule_changes = total_schedule_changes
+            
+            # Log data for analysis
+            active = len([t for t in all_trains if t.start <= sim_time < t.end])
+            delayed = len([t for t in all_trains if t.delay > 0])
+            total_passenger_delay = sum(t.delay * t.passengers for t in all_trains)
+            avg_passenger_delay = total_passenger_delay / sum(t.passengers for t in all_trains)
+            
+            data_log.append({
+                "time": sim_time,
+                "active_trains": active,
+                "delayed_trains": delayed,
+                "total_passenger_delay": total_passenger_delay,
+                "avg_passenger_delay": avg_passenger_delay
+            })
+            
+            # Increment time
+            sim_time += ANIMATION_SPEED
+            
+            # Handle pause
+            while display.is_paused and plt.fignum_exists(display.fig.number):
+                plt.pause(0.1)
+    
+    except KeyboardInterrupt:
+        print("\n\n⛔ Simulation interrupted by user")
+    
+    # Final results
+    print("\n" + "="*60)
+    print("SIMULATION COMPLETE - FINAL RESULTS")
+    print("="*60)
+    
+    final_total_delay = sum(t.delay * t.passengers for t in all_trains)
+    final_avg_delay = final_total_delay / sum(t.passengers for t in all_trains)
+    
+    print(f"\n📊 Final Statistics:")
+    print(f"   • Total trains scheduled: {len(all_trains)}")
+    print(f"   • Total passengers: {sum(t.passengers for t in all_trains)}")
+    print(f"   • Trains with delays: {len([t for t in all_trains if t.delay > 0])}")
+    print(f"   • Average delay per train: {sum(t.delay for t in all_trains)/len(all_trains):.2f}m")
+    print(f"   • Average delay per passenger: {final_avg_delay:.2f}m")
+    
+    improvement = ((baseline_avg_delay - final_avg_delay) / baseline_avg_delay) * 100
+    time_saved_per_passenger = baseline_avg_delay - final_avg_delay
+    
+    print(f"\n✅ Optimization Results:")
+    print(f"   • Time saved per passenger: {time_saved_per_passenger:.2f} minutes")
+    print(f"   • Improvement over baseline: {improvement:.1f}%")
+    print(f"   • Total re-optimizations: {len(total_schedule_changes)}")
+    
+    # Export results if requested
+    if EXPORT_EVENT_CSV and data_log:
+        df = pd.DataFrame(data_log)
+        filename = f"tn_railway_sim_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+        df.to_csv(filename, index=False)
+        print(f"\n💾 Simulation data exported to: {filename}")
+    
+    # Print route summary
+    print(f"\n🚆 Top Routes by Passenger Volume:")
+    route_summary = {}
+    for t in all_trains:
+        route = f"{TN_STATIONS[t.origin]['short']} → {TN_STATIONS[t.dest]['short']}"
+        if route not in route_summary:
+            route_summary[route] = {'count': 0, 'passengers': 0, 'avg_delay': 0}
+        route_summary[route]['count'] += 1
+        route_summary[route]['passengers'] += t.passengers
+        route_summary[route]['avg_delay'] += t.delay
+    
+    for route, data in sorted(route_summary.items(), 
+                              key=lambda x: x[1]['passengers'], reverse=True)[:5]:
+        avg_delay = data['avg_delay'] / data['count'] if data['count'] > 0 else 0
+        print(f"   • {route}: {data['count']} trains, {data['passengers']} passengers, "
+              f"avg delay {avg_delay:.1f}m")
+    
+    print("\n" + "="*60)
+    print("Thank you for using Tamil Nadu Railway Scheduler!")
+    print("="*60)
+    
+    plt.show()
 
 if __name__ == "__main__":
     main()

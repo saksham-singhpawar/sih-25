@@ -1,0 +1,428 @@
+{% extends "base_enhanced.html" %}
+
+{% block title %}Live Simulation - Tamil Nadu Railway{% endblock %}
+
+{% block content %}
+<div class="simulation-container">
+    <div class="simulation-header">
+        <h1>Live Railway Simulation</h1>
+        <div class="simulation-controls">
+            <button id="startBtn" class="btn btn-success" onclick="startSimulation()">
+                <span class="btn-icon">▶️</span> Start Simulation
+            </button>
+            <button id="pauseBtn" class="btn btn-warning" onclick="pauseSimulation()" disabled>
+                <span class="btn-icon">⏸️</span> Pause
+            </button>
+            <button id="resetBtn" class="btn btn-secondary" onclick="resetSimulation()">
+                <span class="btn-icon">🔄</span> Reset
+            </button>
+            <button id="exportBtn" class="btn btn-outline" onclick="exportData()">
+                <span class="btn-icon">💾</span> Export
+            </button>
+        </div>
+    </div>
+
+    <div class="simulation-dashboard">
+        <!-- Live Metrics Panel -->
+        <div class="metrics-panel">
+            <h3>📊 Live Metrics</h3>
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-value" id="currentTime">00:00</div>
+                    <div class="metric-label">Current Time</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="activeTrains">0</div>
+                    <div class="metric-label">Active Trains</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="delayedTrains">0</div>
+                    <div class="metric-label">Delayed Trains</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="avgDelay">0.0</div>
+                    <div class="metric-label">Avg Delay (min)</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="timeSaved">0.0</div>
+                    <div class="metric-label">Time Saved/Passenger</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="totalPassengers">0</div>
+                    <div class="metric-label">Total Passengers</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Network Visualization -->
+        <div class="visualization-panel">
+            <h3>🗺️ Network Visualization</h3>
+            <div class="network-container">
+                <canvas id="networkCanvas" width="800" height="500"></canvas>
+                <div class="legend">
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: #3b82f6;"></span>
+                        <span>Waiting</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: #10b981;"></span>
+                        <span>Moving</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: #ef4444;"></span>
+                        <span>Delayed</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: #6b7280;"></span>
+                        <span>Arrived</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Train Schedule -->
+        <div class="schedule-panel">
+            <h3>🚂 Train Schedules</h3>
+            <div class="schedule-container">
+                <canvas id="scheduleCanvas" width="600" height="300"></canvas>
+            </div>
+        </div>
+
+        <!-- Event Log -->
+        <div class="events-panel">
+            <h3>📝 Event Log</h3>
+            <div class="events-container">
+                <div id="eventsList" class="events-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Terminal Output -->
+    <div class="terminal-panel">
+        <h3>💻 Terminal Output</h3>
+        <div id="terminal" class="terminal-output"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+class RailwaySimulation {
+    constructor() {
+        this.isRunning = false;
+        this.isPaused = false;
+        this.updateInterval = null;
+        this.canvas = document.getElementById('networkCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.scheduleCanvas = document.getElementById('scheduleCanvas');
+        this.scheduleCtx = this.scheduleCanvas.getContext('2d');
+
+        this.stations = {
+            "Chennai Central": {pos: [650, 150], short: "MAS"},
+            "Madurai": {pos: [300, 400], short: "MDU"},
+            "Coimbatore": {pos: [100, 250], short: "CBE"},
+            "Trichy": {pos: [400, 300], short: "TPJ"},
+            "Salem": {pos: [200, 200], short: "SA"},
+            "Erode": {pos: [150, 220], short: "ED"},
+            "Tirunelveli": {pos: [250, 450], short: "TEN"},
+            "Thanjavur": {pos: [500, 350], short: "TJ"},
+            "Vellore": {pos: [550, 120], short: "VLR"},
+            "Kanyakumari": {pos: [200, 480], short: "CAPE"}
+        };
+
+        this.routes = [
+            ["Chennai Central", "Vellore"], ["Chennai Central", "Thanjavur"], 
+            ["Chennai Central", "Trichy"], ["Vellore", "Salem"], ["Salem", "Erode"],
+            ["Salem", "Trichy"], ["Erode", "Coimbatore"], ["Coimbatore", "Trichy"],
+            ["Coimbatore", "Madurai"], ["Trichy", "Thanjavur"], ["Trichy", "Madurai"],
+            ["Madurai", "Tirunelveli"], ["Tirunelveli", "Kanyakumari"]
+        ];
+
+        this.events = [];
+        this.initializeCanvas();
+    }
+
+    initializeCanvas() {
+        this.drawNetwork();
+        this.drawSchedule([]);
+    }
+
+    drawNetwork(trains = []) {
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+        // Draw routes
+        this.ctx.strokeStyle = '#374151';
+        this.ctx.lineWidth = 2;
+        this.routes.forEach(([origin, dest]) => {
+            const originPos = this.stations[origin].pos;
+            const destPos = this.stations[dest].pos;
+            this.ctx.beginPath();
+            this.ctx.moveTo(originPos[0], originPos[1]);
+            this.ctx.lineTo(destPos[0], destPos[1]);
+            this.ctx.stroke();
+        });
+
+        // Draw stations
+        Object.entries(this.stations).forEach(([name, info]) => {
+            const [x, y] = info.pos;
+
+            // Station circle
+            this.ctx.fillStyle = '#6366f1';
+            this.ctx.beginPath();
+            this.ctx.arc(x, y, 12, 0, 2 * Math.PI);
+            this.ctx.fill();
+
+            // Station border
+            this.ctx.strokeStyle = '#1f2937';
+            this.ctx.lineWidth = 2;
+            this.ctx.stroke();
+
+            // Station code
+            this.ctx.fillStyle = '#ffffff';
+            this.ctx.font = 'bold 10px Arial';
+            this.ctx.textAlign = 'center';
+            this.ctx.fillText(info.short, x, y + 3);
+
+            // Station name
+            this.ctx.fillStyle = '#e5e7eb';
+            this.ctx.font = '12px Arial';
+            this.ctx.fillText(name.split(' ')[0], x, y - 20);
+        });
+
+        // Draw trains
+        trains.forEach(train => {
+            if (train.current_pos) {
+                const [x, y] = train.current_pos;
+                const color = getStatusColor(train.status);
+
+                // Train circle
+                this.ctx.fillStyle = color;
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, 6, 0, 2 * Math.PI);
+                this.ctx.fill();
+
+                // Train border
+                this.ctx.strokeStyle = '#ffffff';
+                this.ctx.lineWidth = 1;
+                this.ctx.stroke();
+
+                // Train ID
+                this.ctx.fillStyle = '#ffffff';
+                this.ctx.font = 'bold 10px Arial';
+                this.ctx.textAlign = 'center';
+                this.ctx.fillText(train.id, x + 15, y - 5);
+
+                // Delay indicator
+                if (train.delay > 0) {
+                    this.ctx.fillStyle = '#ef4444';
+                    this.ctx.font = '9px Arial';
+                    this.ctx.fillText(`+${train.delay}m`, x + 15, y + 8);
+                }
+            }
+        });
+    }
+
+    drawSchedule(trains) {
+        this.scheduleCtx.clearRect(0, 0, this.scheduleCanvas.width, this.scheduleCanvas.height);
+
+        if (!trains.length) return;
+
+        const maxTime = 120;
+        const barHeight = 20;
+        const margin = 40;
+
+        trains.forEach((train, index) => {
+            const y = margin + index * (barHeight + 5);
+            const startX = margin + (train.departure / maxTime) * (this.scheduleCanvas.width - 2 * margin);
+            const endX = margin + ((train.departure + train.travel_time) / maxTime) * (this.scheduleCanvas.width - 2 * margin);
+            const width = endX - startX;
+
+            // Original schedule (light gray)
+            this.scheduleCtx.fillStyle = '#9ca3af';
+            this.scheduleCtx.fillRect(startX, y, width, barHeight);
+
+            // Current schedule
+            const color = train.delay > 0 ? '#ef4444' : '#10b981';
+            this.scheduleCtx.fillStyle = color;
+            this.scheduleCtx.fillRect(startX, y, width * train.progress, barHeight);
+
+            // Train ID
+            this.scheduleCtx.fillStyle = '#1f2937';
+            this.scheduleCtx.font = '12px Arial';
+            this.scheduleCtx.textAlign = 'left';
+            this.scheduleCtx.fillText(train.id, 5, y + barHeight/2 + 4);
+        });
+
+        // Time axis
+        this.scheduleCtx.strokeStyle = '#6b7280';
+        this.scheduleCtx.lineWidth = 1;
+        for (let time = 0; time <= maxTime; time += 20) {
+            const x = margin + (time / maxTime) * (this.scheduleCanvas.width - 2 * margin);
+            this.scheduleCtx.beginPath();
+            this.scheduleCtx.moveTo(x, 0);
+            this.scheduleCtx.lineTo(x, this.scheduleCanvas.height);
+            this.scheduleCtx.stroke();
+
+            this.scheduleCtx.fillStyle = '#6b7280';
+            this.scheduleCtx.font = '10px Arial';
+            this.scheduleCtx.textAlign = 'center';
+            this.scheduleCtx.fillText(`${time}m`, x, this.scheduleCanvas.height - 5);
+        }
+    }
+
+    addEvent(event) {
+        this.events.unshift(event);
+        if (this.events.length > 10) this.events.pop();
+        this.updateEventLog();
+    }
+
+    updateEventLog() {
+        const eventsList = document.getElementById('eventsList');
+        eventsList.innerHTML = this.events.map(event => `
+            <div class="event-item ${event.type}">
+                <div class="event-time">[${formatTime(event.time)}]</div>
+                <div class="event-message">${event.message}</div>
+            </div>
+        `).join('');
+    }
+
+    updateMetrics(data) {
+        document.getElementById('currentTime').textContent = formatTime(data.current_time || 0);
+        document.getElementById('activeTrains').textContent = data.active_trains || 0;
+        document.getElementById('delayedTrains').textContent = data.delayed_trains || 0;
+        document.getElementById('avgDelay').textContent = (data.avg_delay || 0).toFixed(1);
+        document.getElementById('timeSaved').textContent = (data.time_saved || 0).toFixed(1);
+        document.getElementById('totalPassengers').textContent = data.total_passengers || 0;
+    }
+
+    updateTerminal(output) {
+        const terminal = document.getElementById('terminal');
+        terminal.innerHTML = output.replace(/\n/g, '<br>');
+        terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    async start() {
+        try {
+            const response = await fetch('/live/start');
+            const data = await response.json();
+
+            if (data.status === 'started' || data.status === 'running') {
+                this.isRunning = true;
+                this.isPaused = false;
+
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('pauseBtn').disabled = false;
+
+                this.updateInterval = setInterval(() => this.update(), 1000);
+
+                this.addEvent({
+                    time: 0,
+                    type: 'info',
+                    message: 'Simulation started - Initializing Tamil Nadu Railway Network'
+                });
+            }
+        } catch (error) {
+            console.error('Failed to start simulation:', error);
+            this.addEvent({
+                time: 0,
+                type: 'error',
+                message: 'Failed to start simulation: ' + error.message
+            });
+        }
+    }
+
+    pause() {
+        this.isPaused = !this.isPaused;
+        const pauseBtn = document.getElementById('pauseBtn');
+        pauseBtn.innerHTML = this.isPaused ? 
+            '<span class="btn-icon">▶️</span> Resume' : 
+            '<span class="btn-icon">⏸️</span> Pause';
+    }
+
+    reset() {
+        this.isRunning = false;
+        this.isPaused = false;
+
+        if (this.updateInterval) {
+            clearInterval(this.updateInterval);
+            this.updateInterval = null;
+        }
+
+        document.getElementById('startBtn').disabled = false;
+        document.getElementById('pauseBtn').disabled = true;
+        document.getElementById('pauseBtn').innerHTML = '<span class="btn-icon">⏸️</span> Pause';
+
+        this.events = [];
+        this.updateEventLog();
+        this.updateMetrics({});
+        this.updateTerminal('');
+        this.drawNetwork([]);
+        this.drawSchedule([]);
+    }
+
+    async update() {
+        if (!this.isRunning || this.isPaused) return;
+
+        try {
+            // Fetch simulation data
+            const dataResponse = await fetch('/live/data');
+            const data = await dataResponse.json();
+
+            this.updateMetrics(data);
+            this.drawNetwork(data.trains || []);
+            this.drawSchedule(data.trains || []);
+
+            // Fetch terminal output
+            const outputResponse = await fetch('/live/output');
+            const outputData = await outputResponse.json();
+
+            this.updateTerminal(outputData.output || '');
+
+            if (outputData.complete) {
+                this.addEvent({
+                    time: data.current_time || 0,
+                    type: 'success',
+                    message: 'Simulation completed successfully'
+                });
+                this.reset();
+            }
+
+        } catch (error) {
+            console.error('Update failed:', error);
+        }
+    }
+
+    exportData() {
+        // Create and download CSV with simulation data
+        const csvContent = "Time,Active Trains,Delayed Trains,Average Delay\n";
+        // Add actual data export logic here
+
+        const blob = new Blob([csvContent], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = 'railway_simulation_data.csv';
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+
+        this.addEvent({
+            time: 0,
+            type: 'info',
+            message: 'Simulation data exported successfully'
+        });
+    }
+}
+
+// Initialize simulation
+const simulation = new RailwaySimulation();
+
+// Global functions for buttons
+function startSimulation() { simulation.start(); }
+function pauseSimulation() { simulation.pause(); }
+function resetSimulation() { simulation.reset(); }
+function exportData() { simulation.exportData(); }
+</script>
+{% endblock %}

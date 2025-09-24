@@ -1,0 +1,4 @@
+Flask
+Matplotlib
+numpy
+pandas

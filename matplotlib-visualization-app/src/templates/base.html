@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Tamil Nadu Railway Scheduler{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style_enhanced.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-content">
+            <h1><span class="logo">🚂</span> Tamil Nadu Railway Scheduler</h1>
+            <nav>
+                <a href="/" class="nav-link">Home</a>
+                <a href="/dashboard" class="nav-link">Dashboard</a>
+                <a href="/live" class="nav-link">Live Simulation</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="app-footer">
+        <p>&copy; 2025 Tamil Nadu Railway Scheduler - Advanced AI-Powered Optimization System</p>
+    </footer>
+
+    <script>
+        // Global utilities
+        function formatTime(minutes) {
+            const hours = Math.floor(minutes / 60);
+            const mins = Math.floor(minutes % 60);
+            return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}`;
+        }
+
+        function formatDelay(delay) {
+            return delay > 0 ? `+${delay}m` : 'On time';
+        }
+
+        function getStatusColor(status) {
+            const colors = {
+                'waiting': '#3b82f6',
+                'moving': '#10b981',
+                'delayed': '#ef4444',
+                'arrived': '#6b7280'
+            };
+            return colors[status] || '#6b7280';
+        }
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

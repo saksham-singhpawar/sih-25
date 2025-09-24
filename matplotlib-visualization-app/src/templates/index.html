@@ -1,0 +1,125 @@
+{% extends "base_enhanced.html" %}
+
+{% block title %}Home - Tamil Nadu Railway Scheduler{% endblock %}
+
+{% block content %}
+<div class="container">
+    <section class="hero">
+        <div class="hero-content">
+            <h1 class="hero-title">Advanced Railway Scheduling System</h1>
+            <p class="hero-subtitle">
+                Optimize train schedules across Tamil Nadu's major railway network using AI-powered algorithms.
+                Real-time delay management, route optimization, and passenger experience enhancement.
+            </p>
+
+            <div class="hero-actions">
+                <a href="/dashboard" class="btn btn-primary btn-large">Launch Dashboard</a>
+                <a href="/live" class="btn btn-secondary btn-large">Start Live Simulation</a>
+            </div>
+        </div>
+
+        <div class="hero-stats">
+            <div class="stat-card">
+                <div class="stat-number">10</div>
+                <div class="stat-label">Major Stations</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">8+</div>
+                <div class="stat-label">Active Trains</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">4K+</div>
+                <div class="stat-label">Daily Passengers</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">95%</div>
+                <div class="stat-label">On-Time Performance</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="features-grid">
+        <div class="feature-card">
+            <div class="feature-icon">📊</div>
+            <h3>Real-Time Analytics</h3>
+            <p>Monitor train performance, delays, and passenger metrics in real-time with interactive dashboards.</p>
+            <ul>
+                <li>Live train tracking</li>
+                <li>Performance KPIs</li>
+                <li>Delay analysis</li>
+                <li>Route optimization</li>
+            </ul>
+        </div>
+
+        <div class="feature-card">
+            <div class="feature-icon">🤖</div>
+            <h3>AI-Powered Optimization</h3>
+            <p>Advanced algorithms automatically optimize schedules to minimize delays and improve efficiency.</p>
+            <ul>
+                <li>Constraint Programming (CP-SAT)</li>
+                <li>Rolling Horizon Planning</li>
+                <li>Conflict Resolution</li>
+                <li>Priority Management</li>
+            </ul>
+        </div>
+
+        <div class="feature-card">
+            <div class="feature-icon">🗺️</div>
+            <h3>Network Visualization</h3>
+            <p>Interactive map showing the complete Tamil Nadu railway network with live train positions.</p>
+            <ul>
+                <li>Network topology</li>
+                <li>Train movements</li>
+                <li>Station status</li>
+                <li>Route planning</li>
+            </ul>
+        </div>
+    </section>
+
+    <section class="network-overview">
+        <h2>Tamil Nadu Railway Network</h2>
+        <div class="stations-grid">
+            <div class="station-card">
+                <strong>MAS</strong>
+                <span>Chennai Central</span>
+            </div>
+            <div class="station-card">
+                <strong>MDU</strong>
+                <span>Madurai</span>
+            </div>
+            <div class="station-card">
+                <strong>CBE</strong>
+                <span>Coimbatore</span>
+            </div>
+            <div class="station-card">
+                <strong>TPJ</strong>
+                <span>Trichy</span>
+            </div>
+            <div class="station-card">
+                <strong>SA</strong>
+                <span>Salem</span>
+            </div>
+            <div class="station-card">
+                <strong>ED</strong>
+                <span>Erode</span>
+            </div>
+            <div class="station-card">
+                <strong>TEN</strong>
+                <span>Tirunelveli</span>
+            </div>
+            <div class="station-card">
+                <strong>TJ</strong>
+                <span>Thanjavur</span>
+            </div>
+            <div class="station-card">
+                <strong>VLR</strong>
+                <span>Vellore</span>
+            </div>
+            <div class="station-card">
+                <strong>CAPE</strong>
+                <span>Kanyakumari</span>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
